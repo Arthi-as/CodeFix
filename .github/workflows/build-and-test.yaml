@@ -39,3 +39,26 @@ jobs:
           python test_pipeline.py
           python test_rewrite_model.py
           python test_repair.py
+
+      - name: Build Docker image
+        run: docker build -t codefix-backend:latest .
+
+      - name: Run Docker container
+        run: docker run -d --name codefix-backend -p 8000:8000 -e CODEFIX_ENABLE_MODEL=0 codefix-backend:latest
+
+      - name: Smoke test container
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS -X POST http://127.0.0.1:8000/analyze \
+            -H "Content-Type: application/json" \
+            -d '{"code":"print(\"hello\")\n"}'
+          echo
+
+      - name: Stop Docker container
+        if: always()
+        run: docker rm -f codefix-backend || true
